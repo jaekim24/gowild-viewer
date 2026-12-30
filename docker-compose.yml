@@ -1,0 +1,35 @@
+services:
+  gowild:
+    build: .
+    container_name: gowild-viewer
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8787}:8080"
+    volumes:
+      - gowild-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ORIGIN: ATL
+      # Alerts -> signal-notifier (host port 8095) -> "Frontier Alerts" Signal group
+      NOTIFY_URL: http://host.docker.internal:8095
+      NOTIFY_CHANNEL: frontier
+      ALERT_EVERY: "20"
+      TZ: America/New_York
+      # Seconds between requests to Frontier. Start slow; lower once it runs clean for a few days.
+      MIN_GAP: "6"
+      MAX_GAP: "9"
+      # Re-check intervals in minutes
+      DOMESTIC_TOMORROW_EVERY: "60"
+      DOMESTIC_TODAY_EVERY: "120"
+      INTL_NEAR_EVERY: "120"
+      INTL_FAR_EVERY: "360"
+      LOW_SEATS_EVERY: "30"
+      # Domestic Early Booking fares: search 2..N days out, re-checked every N minutes (1 = off)
+      DOMESTIC_EARLY_DAYS: "14"
+      # International dates searched ahead (GoWild normally opens 10 days out)
+      INTERNATIONAL_DAYS_AHEAD: "14"
+      DOMESTIC_EARLY_EVERY: "480"
+
+volumes:
+  gowild-data:

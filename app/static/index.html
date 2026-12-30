@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoWild Viewer</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --text: #16191d; --muted: #66707c; --line: #e3e6ea;
+  --accent: #0b7a3e; --accent-soft: #e3f4ea; --warn: #b42318; --warn-soft: #fdecea;
+  --chip: #eef0f3; --amber: #9a5b00; --amber-soft: #fff4dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #191d22; --text: #e8eaed; --muted: #98a2ae; --line: #2a3038;
+    --accent: #4cc283; --accent-soft: #163626; --warn: #ff8a7a; --warn-soft: #3b1d1a;
+    --chip: #232931; --amber: #f3b04a; --amber-soft: #3a2c12;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 14px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 18px; margin: 0; }
+h1 small { color: var(--muted); font-weight: 400; }
+h1 select { font: inherit; font-weight: 700; padding: 2px 6px; }
+.pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+.pill.ok { background: var(--accent-soft); color: var(--accent); }
+.pill.bad { background: var(--warn-soft); color: var(--warn); }
+main { padding: 16px; max-width: 1280px; margin: 0 auto; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.chip { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px;
+  padding: 6px 10px; cursor: pointer; font: inherit; }
+.chip small { display: block; color: var(--muted); font-size: 11px; }
+.chip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+input[type=text], input[type=number], select { font: inherit; padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+label.tg { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tabs button { background: none; border: 0; padding: 8px 12px; font: inherit; color: var(--muted); cursor: pointer;
+  border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--text); border-color: var(--accent); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--chip); }
+tr.closed td { color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.price { font-weight: 600; color: var(--accent); }
+.seats { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.avail { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.avail.none { background: var(--chip); color: var(--muted); font-weight: 500; }
+.tag.early { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.alert-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); }
+.alert-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.alert-form label.tg { flex-direction: row; align-items: center; }
+.alert-form .go { align-self: end; }
+.btn { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--chip); color: var(--muted); margin-left: 4px; }
+.tag.amber { background: var(--amber-soft); color: var(--amber); }
+.muted { color: var(--muted); }
+.empty { padding: 32px; text-align: center; color: var(--muted); }
+.refresh { border: 1px solid var(--line); background: none; color: var(--text); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text);
+  max-width: 640px; width: calc(100% - 32px); padding: 20px; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog h2 { margin: 0 0 4px; font-size: 17px; }
+.close { float: right; }
+@media (max-width: 640px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>GoWild from <select id="origin" title="Departure airport"><option>…</option></select> <small id="sub"></small></h1>
+  <span id="status" class="pill">connecting…</span>
+</header>
+<main>
+  <div class="row" id="dates"></div>
+  <div class="row">
+    <input type="text" id="q" placeholder="Destination (city or code)" size="22">
+    <input type="text" id="via" placeholder="Stops in (e.g. DEN)" size="14">
+    <input type="number" id="max" placeholder="Max $" style="width:90px" min="0">
+    <label class="tg"><input type="checkbox" id="nonstop"> Nonstop only</label>
+    <label class="tg"><input type="checkbox" id="closed"> Show closed</label>
+    <label class="tg" title="Hide fares that include a GoWild Early Booking charge"><input type="checkbox" id="noearly"> Day-before fares only</label>
+    <select id="sort">
+      <option value="depart">Sort: departure</option>
+      <option value="price">Sort: GoWild price</option>
+      <option value="seats">Sort: fewest seats</option>
+      <option value="dest">Sort: destination</option>
+    </select>
+  </div>
+  <div class="tabs">
+    <button data-tab="flights" class="on">Flights</button>
+    <button data-tab="dests">By destination</button>
+    <button data-tab="alerts">Alerts <span id="alertCount" class="tag"></span></button>
+  </div>
+  <div class="card" id="view"></div>
+  <p class="muted" style="font-size:12px">Data from flyfrontier.com, re-checked on a schedule. Seats:
+    <span class="avail">Available</span> = GoWild open, more than a few seats (Frontier doesn't show an exact number);
+    <span class="seats">N left</span> = Frontier's "N Seats Left" warning;
+    <span class="avail none">Sold out</span> = no GoWild seats (turn on "Show closed" to see these).
+    <span class="tag early">early +$X</span> = domestic flight outside the day-before window, sold with a GoWild
+    Early Booking charge (≈ = estimated from the usual day-before price; hover for details). Prices are Frontier's GoWild
+    total ($0.01 fare + taxes/fees). Always confirm on flyfrontier.com before you plan around a flight.</p>
+</main>
+
+<dialog id="dlg"><button class="refresh close" onclick="dlg.close()">Close</button><div id="dlgBody"></div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { date: null, tab: "flights", data: null, dates: [], today: null };
+const saved = (() => { try { return JSON.parse(localStorage.getItem("gw") || "{}"); } catch { return {}; } })();
+for (const id of ["q", "via", "max", "sort"]) if (saved[id] != null) $("#" + id).value = saved[id];
+for (const id of ["nonstop", "closed", "noearly"]) if (saved[id] != null) $("#" + id).checked = saved[id];
+if (saved.tab) state.tab = saved.tab;
+
+function persist() {
+  const o = { tab: state.tab };
+  for (const id of ["q", "via", "max", "sort"]) o[id] = $("#" + id).value;
+  for (const id of ["nonstop", "closed", "noearly"]) o[id] = $("#" + id).checked;
+  try { localStorage.setItem("gw", JSON.stringify(o)); } catch {}
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = v => v == null ? "–" : "$" + Number(v).toFixed(2);
+const hm = iso => iso ? iso.slice(11, 16) : "";
+function ago(iso) {
+  if (!iso) return "never";
+  const m = (Date.now() - new Date(iso)) / 60000;
+  if (m < 1) return "just now";
+  if (m < 60) return Math.round(m) + "m ago";
+  if (m < 1440) return (m / 60).toFixed(m < 600 ? 1 : 0) + "h ago";
+  return Math.round(m / 1440) + "d ago";
+}
+function dayLabel(iso) {
+  const d = new Date(iso + "T12:00:00");
+  const diff = Math.round((d - new Date(state.today + "T12:00:00")) / 864e5);
+  const name = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short" });
+  return `${name} <small>${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small>`;
+}
+function plusDays(a, b) {
+  return Math.round((new Date(b.slice(0, 10) + "T12:00:00") - new Date(a.slice(0, 10) + "T12:00:00")) / 864e5);
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+async function loadStatus() {
+  try {
+    const s = await api("/api/status");
+    if (document.activeElement !== $("#origin")) $("#origin").value = s.origin;
+    const el = $("#status");
+    if (s.state === "blocked") {
+      el.className = "pill bad";
+      el.textContent = `Paused by Frontier rate limit until ${new Date(s.blocked_until).toLocaleTimeString()}`;
+    } else {
+      el.className = "pill ok";
+      el.textContent = s.state === "fetching" ? `Checking ${s.current}…`
+        : `Up to date · ${s.due_now} due · ${s.searches_ok} searches this run`;
+    }
+  } catch { $("#status").className = "pill bad"; $("#status").textContent = "server unreachable"; }
+}
+
+async function loadOrigins() {
+  const d = await api("/api/origins");
+  if (!d.origins.length) return;  // route list not fetched yet; retried on the next tick
+  $("#origin").innerHTML = d.origins.map(o =>
+    `<option value="${o.code}">${o.code} · ${esc(o.city)}${o.state ? ", " + esc(o.state) : ""}</option>`).join("");
+  $("#origin").value = d.origin;
+  state.origins = d.origins;
+  state.originsLoaded = true;
+}
+
+// ---------------------------------------------------------------- alerts
+
+async function loadAlerts() {
+  state.alerts = (await api("/api/alerts")).alerts;
+  const n = state.alerts.filter(a => a.active && a.date >= state.today).length;
+  $("#alertCount").textContent = n || "";
+  if (state.tab === "alerts") renderAlertList();
+}
+
+function renderAlerts() {
+  $("#sub").textContent = "· Signal alerts for seat openings and price drops";
+  if (!$("#alertForm")) {
+    const opts = (state.origins || []).map(o => `<option value="${o.code}">${esc(o.city)}</option>`).join("");
+    const dest = $("#q").value.trim().toUpperCase();
+    $("#view").innerHTML = `<form id="alertForm" class="alert-form" autocomplete="off">
+      <datalist id="stationList">${opts}</datalist>
+      <label>From<input type="text" name="origin" list="stationList" required value="${esc(state.data?.origin || "")}" maxlength="3"></label>
+      <label>To<input type="text" name="dest" list="stationList" required value="${/^[A-Z]{3}$/.test(dest) ? dest : ""}" maxlength="3" placeholder="e.g. DFW"></label>
+      <label>Date<input type="date" name="date" required min="${state.today}" value="${state.date || ""}"></label>
+      <label>Departing after<input type="time" name="depart_after"></label>
+      <label>Departing before<input type="time" name="depart_before"></label>
+      <label>Max GoWild price<input type="number" name="max_price" min="0" step="1" placeholder="any"></label>
+      <label class="tg"><input type="checkbox" name="nonstop"> Nonstop only</label>
+      <label class="tg"><input type="checkbox" name="on_open" checked> When seats open</label>
+      <label class="tg"><input type="checkbox" name="on_drop" checked> When price drops</label>
+      <label class="tg" title="Frontier only shows a count for the last 3 seats">
+        <input type="checkbox" name="on_low" checked> When seats drop to ≤
+        <select name="low_seats"><option>3</option><option>2</option><option>1</option></select></label>
+      <label class="tg" title="A flight that showed 1-3 seats left goes back to plain Available">
+        <input type="checkbox" name="on_restock" checked> When seats go back to Available</label>
+      <span class="go"><button class="btn" type="submit">Add alert</button>
+        <button class="refresh" type="button" id="alertCancel" hidden>Cancel</button></span>
+    </form><div id="alertList"></div>`;
+    $("#alertCancel").addEventListener("click", () => editAlert(null));
+    $("#alertForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = new FormData(e.target), btn = e.target.querySelector("button");
+      const body = {
+        origin: f.get("origin").trim().toUpperCase(), dest: f.get("dest").trim().toUpperCase(), date: f.get("date"),
+        depart_after: f.get("depart_after") || null, depart_before: f.get("depart_before") || null,
+        max_price: f.get("max_price") ? Number(f.get("max_price")) : null,
+        nonstop: f.has("nonstop"), on_open: f.has("on_open"), on_drop: f.has("on_drop"),
+        low_seats: f.has("on_low") ? Number(f.get("low_seats")) : null, on_restock: f.has("on_restock"),
+      };
+      const id = state.editing;
+      btn.disabled = true;
+      try {
+        await api(id ? `/api/alerts/${id}` : "/api/alerts",
+          { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        editAlert(null);
+        btn.textContent = id ? "Saved ✓" : "Added ✓"; setTimeout(() => { if (!state.editing) btn.textContent = "Add alert"; }, 2000);
+        await loadAlerts();
+      } catch (err) { alert(`Couldn't ${id ? "save" : "add"} alert: ` + err.message); }
+      finally { btn.disabled = false; }
+    });
+  }
+  renderAlertList();
+}
+
+// Load an alert into the form for editing (null = back to "add" mode).
+function editAlert(id) {
+  const f = $("#alertForm");
+  if (!f) return;
+  const a = id && (state.alerts || []).find(x => x.id === id);
+  state.editing = a ? id : null;
+  if (a) {
+    f.origin.value = a.origin; f.dest.value = a.dest; f.date.value = a.date;
+    f.depart_after.value = a.depart_after || ""; f.depart_before.value = a.depart_before || "";
+    f.max_price.value = a.max_price ?? ""; f.nonstop.checked = !!a.nonstop;
+    f.on_open.checked = !!a.on_open; f.on_drop.checked = !!a.on_drop;
+    f.on_low.checked = a.low_seats != null; f.low_seats.value = String(a.low_seats ?? 3);
+    f.on_restock.checked = !!a.on_restock;
+    f.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } else {
+    f.reset();
+    f.origin.value = state.data?.origin || ""; f.date.value = state.date || "";
+  }
+  f.querySelector("button[type=submit]").textContent = a ? `Save alert #${id}` : "Add alert";
+  $("#alertCancel").hidden = !a;
+  renderAlertList();
+}
+
+function renderAlertList() {
+  const el = $("#alertList");
+  if (!el) return;
+  const list = state.alerts || [];
+  if (!list.length) { el.innerHTML = `<div class="empty">No alerts yet. Messages go to the “Frontier Alerts” Signal group.</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>Route</th><th>Date</th><th>Filter</th><th>Now</th><th class="hide-sm">Checked</th><th class="hide-sm">Last alert</th><th></th></tr></thead><tbody>${list.map(a => {
+    const past = a.date < state.today;
+    const filt = [a.depart_after || a.depart_before ? `${a.depart_after || "00:00"}–${a.depart_before || "23:59"}` : "any time",
+      a.nonstop ? "nonstop" : "", a.max_price != null ? "≤ $" + a.max_price : "",
+      [a.on_open ? "opens" : "", a.on_drop ? "price drops" : "", a.low_seats != null ? `≤${a.low_seats} seats` : "",
+       a.on_restock ? "back to available" : ""].filter(Boolean).join(" + ")].filter(Boolean).join(" · ");
+    const now = a.matching == null ? '<span class="muted">checking…</span>'
+      : a.matching ? `<span class="avail">${a.matching} open</span> from <span class="price">${money(a.best)}</span>${a.fewest_seats != null ? ` <span class="seats">${a.fewest_seats} left</span>` : ""}`
+      : '<span class="avail none">none open</span>';
+    return `<tr class="${a.active && !past ? "" : "closed"}"${state.editing === a.id ? ' style="outline:2px solid var(--accent)"' : ""}><td><b>${a.origin} → ${a.dest}</b></td><td>${dayLabel(a.date).replace(/<\/?small>/g, "")}</td>
+      <td class="muted">${esc(filt)}</td><td>${past ? '<span class="muted">date passed</span>' : now}</td>
+      <td class="hide-sm muted">${ago(a.last_checked)}</td><td class="hide-sm muted">${a.last_fired ? esc(a.last_message) + " · " + ago(a.last_fired) : "–"}</td>
+      <td><button class="refresh" data-alert-edit="${a.id}">Edit</button>
+          <button class="refresh" data-alert-toggle="${a.id}" data-on="${a.active ? 0 : 1}">${a.active ? "Pause" : "Resume"}</button>
+          <button class="refresh" data-alert-del="${a.id}">Delete</button></td></tr>`;
+  }).join("")}</tbody></table>`;
+}
+
+$("#origin").addEventListener("change", async e => {
+  const sel = e.target;
+  sel.disabled = true;
+  try {
+    await api("/api/origin?code=" + sel.value, { method: "POST" });
+    $("#q").value = ""; persist();  // a destination filter from the old airport rarely applies
+    await tick();
+  } catch (err) { alert("Couldn't switch airport: " + err.message); await loadStatus(); }
+  finally { sel.disabled = false; }
+});
+
+async function loadDates() {
+  const d = await api("/api/dates");
+  state.today = d.today;
+  const byDate = Object.fromEntries(d.dates.map(x => [x.date, x]));
+  const list = [];
+  for (let i = 0; i <= (d.horizon ?? 10); i++) {
+    const t = new Date(d.today + "T12:00:00"); t.setDate(t.getDate() + i);
+    const iso = t.toISOString().slice(0, 10);
+    list.push({ date: iso, ...(byDate[iso] || { n_open: 0, searched: 0 }) });
+  }
+  state.dates = list;
+  if (!state.date || !list.some(x => x.date === state.date)) state.date = list[1].date;
+  $("#dates").innerHTML = list.map(x =>
+    `<button class="chip ${x.date === state.date ? "on" : ""}" data-date="${x.date}">${dayLabel(x.date)}
+      <small>${x.searched ? `${x.n_open || 0} open` : "not yet"}${(new Date(x.date) - new Date(d.today)) / 864e5 > 1 ? " · early" : ""}</small></button>`).join("");
+}
+
+async function loadFlights() {
+  state.data = await api("/api/flights?date=" + state.date);
+  render();
+}
+
+function filtered() {
+  const q = $("#q").value.trim().toLowerCase();
+  const via = $("#via").value.trim().toUpperCase();
+  const max = parseFloat($("#max").value);
+  let rows = state.data.itins.filter(r =>
+    ($("#closed").checked || r.gw_open) &&
+    (!$("#nonstop").checked || r.stops === 0) &&
+    (!$("#noearly").checked || !r.early) &&
+    (!q || r.dest.toLowerCase().includes(q) || (r.dest_city || "").toLowerCase().includes(q)) &&
+    (!via || (r.via || "").split(",").includes(via)) &&
+    (isNaN(max) || (r.gw_price != null && r.gw_price <= max)));
+  const s = $("#sort").value;
+  const key = {
+    depart: r => r.depart, dest: r => (r.dest_city || "") + r.depart,
+    price: r => [r.gw_price ?? 1e9, r.depart], seats: r => [r.seats ?? 1e9, r.gw_price ?? 1e9],
+  }[s];
+  rows.sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
+  return rows;
+}
+
+function render() {
+  if (!state.data) return;
+  if (state.tab === "alerts") renderAlerts();
+  else state.tab === "flights" ? renderFlights() : renderDests();
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+}
+
+function renderFlights() {
+  const rows = filtered();
+  const n = state.data.itins.filter(r => r.gw_open).length;
+  $("#sub").textContent = `· ${n} GoWild itineraries open on ${state.date}`;
+  if (!rows.length) {
+    const searched = state.data.destinations.some(d => d.fetched_at);
+    $("#view").innerHTML = `<div class="empty">${searched ? "No flights match these filters."
+      : "Nothing searched for this date yet. The poller will get to it, or use “By destination” to refresh one."}</div>`;
+    return;
+  }
+  $("#view").innerHTML = `<table><thead><tr>
+    <th>Destination</th><th>Flights</th><th>Depart → Arrive</th><th>Via</th>
+    <th class="num">GoWild</th><th>Seats</th><th class="num hide-sm">Regular</th><th class="hide-sm">Checked</th>
+    </tr></thead><tbody>${rows.map(r => {
+      const pd = plusDays(r.depart, r.arrive);
+      return `<tr class="${r.gw_open ? "" : "closed"}" data-id="${r.id}">
+        <td><b>${esc(r.dest)}</b> <span class="muted">${esc(r.dest_city)}</span>${r.dest_domestic ? "" : '<span class="tag">intl</span>'}</td>
+        <td>F9 ${esc(r.flights.replaceAll("+", " + "))}${r.partner ? '<span class="tag amber">partner</span>' : ""}</td>
+        <td>${hm(r.depart)} → ${hm(r.arrive)}${pd ? ` <span class="tag">+${pd}</span>` : ""}</td>
+        <td>${r.stops ? esc(r.via.replaceAll(",", ", ")) : '<span class="muted">nonstop</span>'}</td>
+        <td class="num">${r.gw_open ? `<span class="price">${money(r.gw_price)}</span>${earlyTag(r)}` : '<span class="muted">closed</span>'}</td>
+        <td>${seatCell(r)}</td>
+        <td class="num hide-sm muted">${money(r.standard)}</td>
+        <td class="hide-sm muted">${ago(r.checked_at)}</td></tr>`;
+    }).join("")}</tbody></table>`;
+}
+
+// Domestic legs outside the day-before window carry a GoWild Early Booking charge.
+function earlyTag(r) {
+  if (!r.early) return "";
+  const approx = r.base_exact ? "" : "≈";
+  const tip = `Includes a GoWild Early Booking charge of ${approx}${money(r.early_fee)}. Day-before price for this trip: ${approx}${money(r.base_price)}.`;
+  return ` <span class="tag early" title="${esc(tip)}">early +${approx}${money(r.early_fee)}</span>`;
+}
+
+// Frontier only gives a number when a handful of GoWild seats remain; otherwise it's open/closed.
+function seatCell(r) {
+  if (!r.gw_open) return '<span class="avail none" title="No GoWild seats on this itinerary">Sold out</span>';
+  if (r.seats != null) return `<span class="seats" title="${esc(r.seats_text)}">${r.seats} left</span>`;
+  return '<span class="avail" title="GoWild open; Frontier shows no count, so more than a few remain">Available</span>';
+}
+
+function renderDests() {
+  const q = $("#q").value.trim().toLowerCase();
+  const byDest = {};
+  for (const r of state.data.itins) if (r.gw_open && (!$("#noearly").checked || !r.early)) {
+    const b = byDest[r.dest] ||= { n: 0, min: null, first: null, low: 0 };
+    b.n++; if (b.min == null || r.gw_price < b.min) b.min = r.gw_price;
+    if (!b.first || r.depart < b.first) b.first = r.depart;
+    if (r.seats != null) b.low++;
+  }
+  const dests = state.data.destinations.filter(d =>
+    !q || d.code.toLowerCase().includes(q) || d.city.toLowerCase().includes(q));
+  dests.sort((a, b) => ((byDest[b.code]?.n || 0) - (byDest[a.code]?.n || 0)) || a.city.localeCompare(b.city));
+  $("#sub").textContent = `· ${Object.keys(byDest).length} destinations with GoWild open on ${state.date}`;
+  $("#view").innerHTML = `<table><thead><tr><th>Destination</th><th class="num">Open</th><th class="num">From</th>
+    <th>Earliest</th><th class="hide-sm">Checked</th><th></th></tr></thead><tbody>${dests.map(d => {
+      const b = byDest[d.code];
+      const st = d.status === "error" ? `<span class="tag amber" title="${esc(d.error)}">error</span>` : "";
+      return `<tr data-dest="${d.code}"><td><b>${d.code}</b> <span class="muted">${esc(d.city)}${d.state ? ", " + d.state : ""}</span>${d.domestic ? "" : '<span class="tag">intl</span>'}</td>
+        <td class="num">${b ? b.n : d.fetched_at ? '<span class="muted">0</span>' : ""}${b?.low ? ` <span class="seats">${b.low} low</span>` : ""}</td>
+        <td class="num">${b ? `<span class="price">${money(b.min)}</span>` : ""}</td>
+        <td>${b ? hm(b.first) : ""}</td>
+        <td class="hide-sm muted">${ago(d.fetched_at)} ${st}</td>
+        <td><button class="refresh" data-refresh="${d.code}">Refresh</button></td></tr>`;
+    }).join("")}</tbody></table>`;
+}
+
+async function showItin(id) {
+  const r = await api("/api/itin/" + id);
+  const row = state.data.itins.find(x => String(x.id) === String(id)) || {};
+  const approx = row.base_exact ? "" : "≈";
+  const early = row.early ? `<p><span class="tag early">early booking</span> GoWild ${money(row.gw_price)}${row.early_fee
+    ? ` = day-before price ${approx}${money(row.base_price)} + Early Booking charge ${approx}${money(row.early_fee)}` : ""}.
+    ${row.base_exact ? "Day-before price taken from the same flights seen inside the window." : "Day-before price estimated from the usual GoWild tier for this trip shape."}</p>` : "";
+  const rows = r.history.slice().reverse().map(h => `<tr><td>${new Date(h.ts).toLocaleString()}</td>
+    <td>${h.seats_text === "gone" ? "no longer listed" : h.gw_open ? "open" : "closed"}</td>
+    <td class="num">${money(h.gw_price)}</td><td>${esc(h.seats_text && h.seats_text !== "gone" ? h.seats_text : "")}</td></tr>`).join("");
+  $("#dlgBody").innerHTML = `<h2>${r.origin} → ${r.dest} · F9 ${esc(r.flights.replaceAll("+", " + "))}</h2>
+    <p class="muted">${r.date} · ${hm(r.depart)} → ${hm(r.arrive)} · ${r.stops ? "via " + esc(r.via) : "nonstop"} · ${esc(r.duration || "")}<br>
+    First seen ${new Date(r.first_seen).toLocaleString()}${r.first_open ? ` · first seen GoWild-open ${new Date(r.first_open).toLocaleString()}` : ""}</p>
+    ${early}
+    <table><thead><tr><th>Checked</th><th>GoWild</th><th class="num">Price</th><th>Seats</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted" style="font-size:12px">Only changes are recorded. Last checked ${ago(r.last_checked)}.</p>`;
+  $("#dlg").showModal();
+}
+
+document.addEventListener("click", async e => {
+  const chip = e.target.closest("[data-date]");
+  if (chip) { state.date = chip.dataset.date; await loadDates(); await loadFlights(); return; }
+  const tab = e.target.closest("[data-tab]");
+  if (tab) { state.tab = tab.dataset.tab; persist(); render(); return; }
+  const at = e.target.closest("[data-alert-toggle]");
+  if (at) { await api(`/api/alerts/${at.dataset.alertToggle}/active?active=${at.dataset.on === "1"}`, { method: "POST" }); await loadAlerts(); return; }
+  const ae = e.target.closest("[data-alert-edit]");
+  if (ae) { editAlert(Number(ae.dataset.alertEdit)); return; }
+  const ad = e.target.closest("[data-alert-del]");
+  if (ad) {
+    if (confirm("Delete this alert?")) {
+      if (state.editing === Number(ad.dataset.alertDel)) editAlert(null);
+      await api(`/api/alerts/${ad.dataset.alertDel}`, { method: "DELETE" }); await loadAlerts();
+    }
+    return;
+  }
+  const rb = e.target.closest("[data-refresh]");
+  if (rb) {
+    rb.disabled = true; rb.textContent = "Queued";
+    try { await api(`/api/refresh?dest=${rb.dataset.refresh}&date=${state.date}`, { method: "POST" }); }
+    catch (err) { rb.textContent = "Failed"; rb.title = err.message; }
+    return;
+  }
+  const tr = e.target.closest("tr[data-id]");
+  if (tr) showItin(tr.dataset.id);
+  const dr = e.target.closest("tr[data-dest]");
+  if (dr) { $("#q").value = dr.dataset.dest; state.tab = "flights"; persist(); render(); }
+});
+for (const id of ["q", "via", "max", "nonstop", "closed", "noearly", "sort"])
+  $("#" + id).addEventListener("input", () => { persist(); render(); });
+
+async function tick() {
+  if (!state.originsLoaded) await loadOrigins().catch(console.error);
+  await loadStatus();
+  try { await loadDates(); await loadFlights(); await loadAlerts(); } catch (e) { console.error(e); }
+}
+tick();
+setInterval(tick, 30000);
+</script>
+</body>
+</html>
